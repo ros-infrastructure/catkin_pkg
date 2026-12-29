@@ -1,4 +1,6 @@
+from multiprocessing.pool import ThreadPool
 import os
+from unittest.mock import patch
 
 from catkin_pkg.package import InvalidPackage
 from catkin_pkg.packages import find_package_paths
@@ -47,6 +49,25 @@ def test_find_packages_allowing_duplicates_with_no_packages():
     res = find_packages_allowing_duplicates('.')
     assert isinstance(res, dict)
     assert not res
+
+
+@in_temporary_directory
+def test_parallel_package_warnings():
+    _create_pkg_in_dir(os.path.join('first', 'Uppercase'))
+    _create_pkg_in_dir(os.path.join('second', 'Uppercase'), version='01.0.0')
+    expected = ['existing warning']
+    find_packages_allowing_duplicates('.', warnings=expected)
+    assert len(expected) == 3
+
+    # Cross the parallel parsing threshold without spawning a process per CPU.
+    for i in range(99):
+        _create_pkg_in_dir('pkg_%d' % i)
+    warnings = ['existing warning']
+    with patch('catkin_pkg.packages.multiprocessing.Pool', lambda: ThreadPool(2)):
+        packages = find_packages_allowing_duplicates('.', warnings=warnings)
+
+    assert len(packages) == 101
+    assert warnings == expected
 
 
 @in_temporary_directory

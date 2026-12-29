@@ -165,7 +165,10 @@ def find_packages_allowing_duplicates(basepath, exclude_paths=None, exclude_subs
         pool.close()
         pool.join()
     if parser.capture_warnings:
-        map(warnings.extend, warnings_lists)
+        for package_warnings in warnings_lists:
+            for warning in package_warnings:
+                if warning not in warnings:
+                    warnings.append(warning)
     return dict(path_parsed_packages)
 
 
